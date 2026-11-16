@@ -621,7 +621,7 @@ export const SMS_TEMPLATES: Record<string, { label: string; defaultVariantId: st
                 id: 'financing',
                 label: 'Financing angle',
                 strategy: 'For pipeline leads where cost is the suspected blocker. Brand-domain Cherry link.',
-                template: "Hi {{firstName}}, Chin Up! {{locationName}}. Cherry financing makes treatment easy: pay.withcherry.com/chinupaesthetics. Reply STOP to opt out.",
+                template: "Hi {{firstName}}, Chin Up! {{locationName}}. Cherry financing makes treatment easy: pay.withcherry.com/chin-up-aesthetics-ga. Reply STOP to opt out.",
             },
             {
                 id: 'scarcity',
