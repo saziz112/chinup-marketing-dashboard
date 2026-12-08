@@ -650,7 +650,7 @@ export async function POST(req: NextRequest) {
                 locationName: LOCATION_NAMES[locationKey] || 'Chin Up!',
             });
 
-            // Find test contact via v1 contacts search (JWT tokens — more reliable than v2 search)
+            // Find test contact via v2 contacts search
             const phone = testPhone || '4046685785';
             const emailAddr = testEmail || 'saziz112@gmail.com';
             const searchQuery = channel === 'sms' ? phone.replace(/\D/g, '') : emailAddr;
@@ -669,8 +669,8 @@ export async function POST(req: NextRequest) {
             for (const loc of orderedLocs) {
                 try {
                     const res = await fetch(
-                        `https://rest.gohighlevel.com/v1/contacts/?query=${encodeURIComponent(searchQuery)}&limit=1`,
-                        { headers: { 'Authorization': `Bearer ${loc.apiKey}` } },
+                        `https://services.leadconnectorhq.com/contacts/?locationId=${loc.locationId}&query=${encodeURIComponent(searchQuery)}&limit=1`,
+                        { headers: { 'Authorization': `Bearer ${loc.apiKey}`, 'Version': '2021-07-28' } },
                     );
                     if (res.ok) {
                         const data = await res.json();

@@ -2,7 +2,7 @@
  * GHL Contacts Full Sync
  * Backfills ALL GHL contacts (31K+) across 3 locations into Postgres.
  * Provides a complete phone map for MindBody→GHL matching.
- * Uses v1 JWT tokens (GET /v1/contacts/?limit=100, paginated).
+ * Uses v2 Private Integration Tokens (GET /contacts/?locationId=&limit=100, paginated).
  */
 
 import { sql } from '@/lib/db/sql';
@@ -11,7 +11,7 @@ import { normalizePhone } from './mindbody';
 import type { PhoneMapEntry } from './ghl-conversations';
 import { trackCall } from '@/lib/api-usage-tracker';
 
-const GHL_BASE = 'https://rest.gohighlevel.com/v1';
+const GHL_BASE = 'https://services.leadconnectorhq.com';
 
 // ---------------------------------------------------------------------------
 // Backfill ALL GHL Contacts
@@ -83,12 +83,13 @@ export async function backfillGhlContacts(): Promise<{
     // Process PAGES_PER_CHUNK pages for the current location
     for (let page = 0; page < PAGES_PER_CHUNK; page++) {
         const url = new URL(`${GHL_BASE}/contacts/`);
+        url.searchParams.set('locationId', loc.locationId);
         url.searchParams.set('limit', '100');
         if (startAfter !== undefined) url.searchParams.set('startAfter', String(startAfter));
         if (startAfterId) url.searchParams.set('startAfterId', startAfterId);
 
         const res = await fetch(url.toString(), {
-            headers: { 'Authorization': `Bearer ${loc.apiKey}` },
+            headers: { 'Authorization': `Bearer ${loc.apiKey}`, 'Version': '2021-07-28' },
         });
         trackCall('ghl', 'contacts-sync', false);
         apiCalls++;
@@ -206,6 +207,7 @@ export async function incrementalGhlSync(): Promise<{ newContacts: number; apiCa
 
         while (!reachedOldContacts) {
             const url = new URL(`${GHL_BASE}/contacts/`);
+            url.searchParams.set('locationId', loc.locationId);
             url.searchParams.set('limit', '100');
             url.searchParams.set('sortBy', 'date_updated');
             url.searchParams.set('order', 'desc');
@@ -213,7 +215,7 @@ export async function incrementalGhlSync(): Promise<{ newContacts: number; apiCa
             if (pgStartAfterId) url.searchParams.set('startAfterId', pgStartAfterId);
 
             const res = await fetch(url.toString(), {
-                headers: { 'Authorization': `Bearer ${loc.apiKey}` },
+                headers: { 'Authorization': `Bearer ${loc.apiKey}`, 'Version': '2021-07-28' },
             });
             trackCall('ghl', 'contacts-sync-incremental', false);
             apiCalls++;

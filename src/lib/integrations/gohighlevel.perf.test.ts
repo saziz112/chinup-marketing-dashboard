@@ -37,11 +37,11 @@ function stubGhl() {
         const key = init.headers.Authorization.replace('Bearer ', '') as keyof typeof LOCS;
         const loc = LOCS[key];
         const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => '' });
-        if (url.endsWith('/pipelines/')) {
+        if (url.includes('/opportunities/pipelines')) {
             return ok({ pipelines: ['pa', 'pb'].map(p => ({ id: `${loc}-${p}`, name: `${loc} ${p}`, stages: [{ id: `${loc}-${p}-s1`, name: 'New' }, { id: `${loc}-${p}-s2`, name: 'Quoted' }] })) });
         }
         const u = new URL(url);
-        const pipelineId = u.pathname.match(/pipelines\/([^/]+)\/opportunities/)![1];
+        const pipelineId = u.searchParams.get('pipeline_id')!;
         const status = u.searchParams.get('status');
         if (status !== 'open') return ok({ meta: { total: pipelineId.length + status!.length } });
         const page = Number(u.searchParams.get('startAfter') || 0);
@@ -69,9 +69,9 @@ async function load() {
 describe('getFullPipelineData output is unchanged by the parallel + shared-cache rewrite', () => {
     beforeEach(() => {
         store.clear();
-        vi.stubEnv('GHL_LOCATION_ID_DECATUR', 'L-d'); vi.stubEnv('GHL_API_KEY_DECATUR', 'k-decatur');
-        vi.stubEnv('GHL_LOCATION_ID_SMYRNA', 'L-s'); vi.stubEnv('GHL_API_KEY_SMYRNA', 'k-smyrna');
-        vi.stubEnv('GHL_LOCATION_ID_KENNESAW', 'L-k'); vi.stubEnv('GHL_API_KEY_KENNESAW', 'k-kennesaw');
+        vi.stubEnv('GHL_LOCATION_ID_DECATUR', 'L-d'); vi.stubEnv('GHL_PIT_DECATUR', 'k-decatur');
+        vi.stubEnv('GHL_LOCATION_ID_SMYRNA', 'L-s'); vi.stubEnv('GHL_PIT_SMYRNA', 'k-smyrna');
+        vi.stubEnv('GHL_LOCATION_ID_KENNESAW', 'L-k'); vi.stubEnv('GHL_PIT_KENNESAW', 'k-kennesaw');
         stubGhl();
     });
     afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });

@@ -1,11 +1,11 @@
 /**
  * GoHighLevel API Client — Strategic Pipeline Analytics
- * Uses v1 REST API with Location JWT keys for auth.
+ * Uses the v2 API with Private Integration Tokens (v1 rest.gohighlevel.com went down 2026-12-08).
  * Fetches pipeline data, opportunities, contacts, and conversations
  * across 3 Chin Up! Aesthetics locations (Decatur, Smyrna/Vinings, Kennesaw).
  *
- * Base URL: https://rest.gohighlevel.com/v1
- * Auth: Location API Keys (JWT) — Bearer token
+ * Base URL: https://services.leadconnectorhq.com
+ * Auth: Private Integration Token per location — Bearer token + Version header
  * Rate Limits: 100 req/10s burst, 200K/day
  *
  * Real Data Structure (discovered 2026-03-04):
@@ -19,7 +19,8 @@ import { trackCall } from '@/lib/api-usage-tracker';
 import { pgCacheGet, pgCacheSet } from '@/lib/pg-cache';
 import { mapLimit } from '@/lib/concurrency';
 
-const GHL_BASE = 'https://rest.gohighlevel.com/v1';
+const GHL_BASE = 'https://services.leadconnectorhq.com';
+const GHL_API_VERSION = '2021-07-28';
 
 // --- Types ---
 
@@ -123,9 +124,9 @@ export interface FullPipelineData {
 export function getLocations(): GHLLocation[] {
     const locations: GHLLocation[] = [];
     const configs: { key: LocationKey; name: string; envId: string; envKey: string }[] = [
-        { key: 'decatur', name: 'Decatur', envId: 'GHL_LOCATION_ID_DECATUR', envKey: 'GHL_API_KEY_DECATUR' },
-        { key: 'smyrna', name: 'Smyrna/Vinings', envId: 'GHL_LOCATION_ID_SMYRNA', envKey: 'GHL_API_KEY_SMYRNA' },
-        { key: 'kennesaw', name: 'Kennesaw', envId: 'GHL_LOCATION_ID_KENNESAW', envKey: 'GHL_API_KEY_KENNESAW' },
+        { key: 'decatur', name: 'Decatur', envId: 'GHL_LOCATION_ID_DECATUR', envKey: 'GHL_PIT_DECATUR' },
+        { key: 'smyrna', name: 'Smyrna/Vinings', envId: 'GHL_LOCATION_ID_SMYRNA', envKey: 'GHL_PIT_SMYRNA' },
+        { key: 'kennesaw', name: 'Kennesaw', envId: 'GHL_LOCATION_ID_KENNESAW', envKey: 'GHL_PIT_KENNESAW' },
     ];
     for (const c of configs) {
         const locationId = process.env[c.envId];
@@ -152,7 +153,7 @@ async function ghlFetch<T>(apiKey: string, endpoint: string, params?: Record<str
 
     for (let attempt = 0; ; attempt++) {
         const res = await fetch(url, {
-            headers: { 'Authorization': `Bearer ${apiKey}` },
+            headers: { 'Authorization': `Bearer ${apiKey}`, 'Version': GHL_API_VERSION },
         });
 
         if (res.ok) return res.json();
@@ -171,7 +172,7 @@ async function ghlFetch<T>(apiKey: string, endpoint: string, params?: Record<str
 // --- Core API Methods ---
 
 export async function getPipelines(location: GHLLocation): Promise<GHLPipeline[]> {
-    const data = await ghlFetch<{ pipelines: { id: string; name: string; stages?: { id: string; name: string }[] }[] }>(location.apiKey, '/pipelines/');
+    const data = await ghlFetch<{ pipelines: { id: string; name: string; stages?: { id: string; name: string }[] }[] }>(location.apiKey, '/opportunities/pipelines', { locationId: location.locationId });
     trackCall('ghl', 'getPipelines', false);
 
     return (data.pipelines || []).map((p, idx: number) => ({
@@ -254,14 +255,14 @@ export async function getOpportunities(
     const maxPages = options?.maxPages || 50;
 
     for (let page = 0; page < maxPages; page++) {
-        const params: Record<string, string> = { limit: '100' };
+        const params: Record<string, string> = { location_id: location.locationId, pipeline_id: pipelineId, limit: '100' };
         if (options?.status) params.status = options.status;
         if (startAfter !== undefined) params.startAfter = startAfter.toString();
         if (startAfterId) params.startAfterId = startAfterId;
 
         const data = await ghlFetch<{ opportunities: RawGHLOpportunity[]; meta?: OpportunityMeta }>(
             location.apiKey,
-            `/pipelines/${pipelineId}/opportunities`,
+            '/opportunities/search',
             params
         );
         trackCall('ghl', 'getOpportunities', false);
@@ -292,8 +293,8 @@ export async function getOpportunityCount(
 ): Promise<number> {
     const data = await ghlFetch<{ meta?: { total?: number } }>(
         location.apiKey,
-        `/pipelines/${pipelineId}/opportunities`,
-        { limit: '1', status }
+        '/opportunities/search',
+        { location_id: location.locationId, pipeline_id: pipelineId, limit: '1', status }
     );
     trackCall('ghl', 'getOpportunityCount', false);
     return data.meta?.total || 0;
@@ -304,7 +305,7 @@ export async function getContacts(
     limit = 100,
     startAfter?: number,
 ): Promise<{ contacts: GHLContact[]; total: number }> {
-    const params: Record<string, string> = { limit: limit.toString() };
+    const params: Record<string, string> = { locationId: location.locationId, limit: limit.toString() };
     if (startAfter) params.startAfter = startAfter.toString();
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

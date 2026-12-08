@@ -18,7 +18,7 @@ function stubGhl() {
     contactCalls = 0;
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
         const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body, text: async () => '' });
-        if (url.endsWith('/pipelines/')) return ok({ pipelines: [{ id: 'p1', name: 'Main', stages: [{ id: 's1', name: 'New' }] }] });
+        if (url.includes('/opportunities/pipelines')) return ok({ pipelines: [{ id: 'p1', name: 'Main', stages: [{ id: 's1', name: 'New' }] }] });
         const contact = url.match(/\/contacts\/(c\d+)$/);
         if (contact) {
             contactCalls++;
@@ -49,7 +49,7 @@ describe('getStaleLeads contact-date fallback', () => {
         msPerContact = 0;
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(T0);
-        vi.stubEnv('GHL_API_KEY_DECATUR', 'k');
+        vi.stubEnv('GHL_PIT_DECATUR', 'k');
         vi.stubEnv('GHL_LOCATION_ID_DECATUR', 'loc');
         vi.spyOn(console, 'log').mockImplementation(() => {});
         stubGhl();
